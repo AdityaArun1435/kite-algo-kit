@@ -3,9 +3,9 @@
 !.env.example
 *.db
 *.db-journal
-data/
-data_cache/
-openalgo/
+/data/
+/data_cache/
+/openalgo/
 my_strategies/*.py
 __pycache__/
 *.pyc
@@ -16,4 +16,4 @@ dist/
 build/
 *.egg-info/
 .DS_Store
-logs/
+/logs/
