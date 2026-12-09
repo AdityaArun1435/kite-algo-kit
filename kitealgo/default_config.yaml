@@ -1,0 +1,84 @@
+# kite-algo-kit defaults. Don't edit this file: copy only the keys you want to change into
+# config.yaml in your working folder (`kitealgo init` creates one). All money in INR, times in IST.
+
+capital_per_strategy: 25000        # each paper strategy gets its own virtual Rs 25k
+live_capital_cap: 25000            # hard cap on money the live strategy may ever commit
+max_positions: 4
+min_positions: 3
+
+slippage_pct: 0.10                 # added to buys, subtracted from sells (percent)
+drawdown_pause_pct: 15             # stop new buys when a ledger is down this much
+
+universe: nifty500                 # nifty500 | all (later)
+market_filter_index: "^NSEI"       # Nifty 50, used for "Nifty above 200-day avg"
+
+# Zerodha equity delivery charges (verify against zerodha.com/charges before going live)
+charges:
+  brokerage_pct: 0.0               # delivery brokerage is zero at Zerodha
+  stt_pct: 0.1                     # on buy and sell
+  exchange_txn_pct: 0.00297        # NSE
+  sebi_per_crore: 10
+  stamp_buy_pct: 0.015
+  gst_pct: 18                      # on brokerage + exchange + SEBI
+  dp_charge_per_sell: 15.93        # per stock per sell day, incl GST
+
+# Zerodha equity intraday (MIS) charges, used by intraday strategies
+charges_intraday:
+  brokerage_pct: 0.03              # 0.03% or Rs 20 per order, whichever is lower
+  brokerage_max: 20
+  stt_sell_pct: 0.025              # sell side only
+  exchange_txn_pct: 0.00297
+  sebi_per_crore: 10
+  stamp_buy_pct: 0.003
+  gst_pct: 18
+
+# Intraday paper strategies S16-S19 (Nifty 50, 5-minute candles from OpenAlgo/Kite)
+intraday:
+  enabled: true
+  universe: nifty50
+  candle: 5m
+  check_minutes: 5                 # look at the market every 5 minutes
+  slippage_pct: 0.03               # per side; Nifty 50 stocks have tight spreads (swing uses 0.10)
+  no_new_entries_after: "14:30"
+  square_off: "15:20"              # everything is sold by this time, nothing held overnight
+  max_positions: 2
+  leverage: 1                      # no MIS leverage: Rs 25k buys at most Rs 25k of stock
+
+schedule:
+  news_scan: "08:30"
+  brief: "08:45"
+  entries_start: "09:30"
+  entries_end: "10:00"
+  eod_signals: "15:45"
+  eod_report: "16:05"              # Telegram summary of every strategy
+  fundamentals_refresh: "19:00"
+
+approval:
+  auto_buy_limit: 25000            # live strategy: buys above this ask for approval on Telegram (set to capital for fully automatic)
+
+strategies:
+  plugin_dir: my_strategies        # drop your own strategy .py files here
+  disabled: []                     # ids to switch off, e.g. [S13, S15]; S6 (Nifty benchmark) always runs
+
+watchdog:
+  enabled: true                    # Telegram alert if the bot misses market-hours checks
+  max_silence_minutes: 15
+
+dashboard:
+  host: 127.0.0.1                  # use 0.0.0.0 only behind a password/SSH tunnel on a server
+  port: 8000
+
+data:
+  price_provider: yfinance         # daily bars for swing strategies
+  fundamentals: true               # scrape ROE/ROCE/promoter data from Screener.in once a day
+  cache_dir: data_cache
+  db_path: kitealgo.db
+
+# OpenAlgo execution for ONE strategy. Orders go to OpenAlgo's sandbox while it is in
+# Analyze mode. Real orders need ALL THREE: live_trading: true here, ALGO_ALLOW_LIVE=yes
+# in .env, and OpenAlgo switched to Live.
+openalgo:
+  enabled: true
+  host: http://127.0.0.1:5000
+  strategy: S1
+  live_trading: false

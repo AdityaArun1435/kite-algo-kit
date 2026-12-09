@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>kite-algo-kit</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%23101418'/><path d='M7 21l6-7 5 4 7-9' stroke='%2334d399' stroke-width='3' fill='none' stroke-linecap='round' stroke-linejoin='round'/></svg>">
+<link rel="stylesheet" href="/static/style.css">
+<script src="/static/vendor/chart.umd.js"></script>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <svg viewBox="0 0 32 32" width="26" height="26"><rect width="32" height="32" rx="7" fill="#151b22"/><path d="M7 21l6-7 5 4 7-9" stroke="#34d399" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <span>kite-algo-kit</span>
+    <span class="mode" id="mode">PAPER</span>
+  </div>
+  <div class="status">
+    <span class="pill" id="market"><i></i><b>–</b></span>
+    <span class="pill" id="bot"><i></i><b>–</b></span>
+    <span class="pill" id="feed"><i></i><b>–</b></span>
+    <span class="clock" id="clock">–</span>
+    <button class="kill" id="killBtn" title="Stop all new trading">Kill switch</button>
+  </div>
+</header>
+
+<div class="banner" id="banner" hidden></div>
+
+<main class="wrap">
+  <section class="kpis" id="kpis"></section>
+
+  <section class="grid2">
+    <div class="card">
+      <div class="card-h">
+        <div><h2>Strategy race</h2><p class="sub">Return since start, after charges</p></div>
+        <div class="seg" id="raceFilter">
+          <button data-f="top" class="on">Top 5</button><button data-f="swing">Swing</button><button data-f="intraday">Intraday</button><button data-f="all">All</button>
+        </div>
+      </div>
+      <div class="chart-box"><canvas id="race"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-h">
+        <div><h2>Open positions</h2><p class="sub" id="posSub">Live prices every 5 seconds</p></div>
+      </div>
+      <div class="table-scroll tall"><table class="tbl" id="positions"></table></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card-h">
+      <div><h2>Leaderboard</h2><p class="sub">Click a row for the full breakdown. A verdict needs 30 completed trades.</p></div>
+      <div class="seg" id="boardFilter">
+        <button data-f="all" class="on">All</button><button data-f="swing">Swing</button><button data-f="intraday">Intraday</button>
+      </div>
+    </div>
+    <div class="table-scroll"><table class="tbl board" id="board"></table></div>
+  </section>
+
+  <section class="grid2">
+    <div class="card">
+      <div class="card-h"><div><h2>Activity</h2><p class="sub">Every buy and sell, newest first</p></div>
+        <a class="link" href="/api/export/trades.csv">Export CSV</a></div>
+      <div class="feed" id="events"></div>
+    </div>
+    <div class="card">
+      <div class="card-h"><div><h2>Risk</h2><p class="sub">Worst fall from peak, per strategy (pause at -15%)</p></div></div>
+      <div id="risk"></div>
+    </div>
+  </section>
+
+  <footer class="foot">
+    <span id="ver"></span> · Paper results are simulated and include estimated Zerodha charges and slippage.
+    Not investment advice. Past or simulated performance does not predict future returns.
+  </footer>
+</main>
+
+<aside class="drawer" id="drawer" hidden>
+  <div class="drawer-in">
+    <button class="x" id="closeDrawer" aria-label="Close">×</button>
+    <div id="detail"></div>
+  </div>
+</aside>
+
+<script src="/static/app.js"></script>
+</body>
+</html>

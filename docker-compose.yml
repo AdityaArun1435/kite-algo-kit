@@ -1,0 +1,37 @@
+# One command: docker compose up -d
+# Runs OpenAlgo (broker connection), the bot and the dashboard. Everything binds to 127.0.0.1;
+# on a server, reach it through an SSH tunnel (see docs/deploy.md), never open these ports publicly.
+services:
+  openalgo:
+    build: https://github.com/marketcalls/openalgo.git   # official OpenAlgo; configure openalgo/.env first
+    env_file: ./openalgo/.env
+    volumes:
+      - ./openalgo/db:/app/db
+    ports:
+      - "127.0.0.1:5000:5000"
+      - "127.0.0.1:8765:8765"
+    restart: unless-stopped
+
+  bot:
+    build: .
+    command: ["kitealgo", "bot"]
+    env_file: ./data/.env
+    environment:
+      - OPENALGO_HOST=http://openalgo:5000
+    volumes:
+      - ./data:/data
+    depends_on: [openalgo]
+    restart: unless-stopped
+
+  dashboard:
+    build: .
+    command: ["kitealgo", "dashboard", "--host", "0.0.0.0", "--port", "8000"]
+    env_file: ./data/.env
+    environment:
+      - OPENALGO_HOST=http://openalgo:5000
+    volumes:
+      - ./data:/data
+    ports:
+      - "127.0.0.1:8000:8000"
+    depends_on: [bot]
+    restart: unless-stopped

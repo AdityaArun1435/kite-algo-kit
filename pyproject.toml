@@ -1,0 +1,43 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "kite-algo-kit"
+version = "0.1.0"
+description = "Paper-test 19 algo trading strategies side by side on Zerodha Kite (via OpenAlgo), with a real-time dashboard and Telegram alerts."
+readme = "README.md"
+license = {text = "MIT"}
+requires-python = ">=3.10"
+keywords = ["algo trading", "zerodha", "kite", "openalgo", "nse", "paper trading", "backtesting"]
+classifiers = [
+  "License :: OSI Approved :: MIT License",
+  "Programming Language :: Python :: 3",
+  "Topic :: Office/Business :: Financial :: Investment",
+]
+dependencies = [
+  "pandas>=2.2", "numpy>=1.26", "pyyaml>=6.0", "requests>=2.31", "beautifulsoup4>=4.12", "lxml>=5.0",
+  "yfinance>=0.2.40", "apscheduler>=3.10,<4", "fastapi>=0.110", "uvicorn>=0.29",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0", "httpx>=0.27", "ruff>=0.5"]
+
+[project.scripts]
+kitealgo = "kitealgo.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/AdityaArun1435/kite-algo-kit"
+Issues = "https://github.com/AdityaArun1435/kite-algo-kit/issues"
+
+[tool.setuptools.packages.find]
+include = ["kitealgo*"]
+
+[tool.setuptools.package-data]
+kitealgo = ["default_config.yaml", "web/*", "web/vendor/*", "examples/*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 130
