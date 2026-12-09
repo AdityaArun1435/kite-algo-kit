@@ -1,5 +1,6 @@
 """kitealgo command line.
 
+  kitealgo demo        try the dashboard on simulated data (no account needed)
   kitealgo init        set up a working folder: config.yaml, .env, my_strategies/
   kitealgo doctor      check config, secrets, OpenAlgo, Telegram and data sources
   kitealgo start       run the bot (scheduler) and the dashboard together
@@ -149,6 +150,11 @@ def cmd_start(args):
             p.terminate()
 
 
+def cmd_demo(args):
+    from kitealgo import demo
+    demo.main(port=args.port, open_browser=not args.no_browser)
+
+
 def cmd_bot(args):
     from kitealgo import live
     sys.argv = ["kitealgo.live"] + (["--once"] if args.once else [])
@@ -202,6 +208,8 @@ def cmd_strategies(args):
 def main():
     p = argparse.ArgumentParser(prog="kitealgo", description="Paper-test and run small algo strategies on Zerodha Kite via OpenAlgo.")
     sub = p.add_subparsers(dest="cmd", required=True)
+    s = sub.add_parser("demo", help="try the dashboard on simulated data"); s.add_argument("--port", type=int, default=8000)
+    s.add_argument("--no-browser", action="store_true"); s.set_defaults(fn=cmd_demo)
     s = sub.add_parser("init", help="set up a working folder"); s.add_argument("dir", nargs="?", default="."); s.set_defaults(fn=cmd_init)
     sub.add_parser("doctor", help="check the setup").set_defaults(fn=cmd_doctor)
     sub.add_parser("start", help="run bot + dashboard").set_defaults(fn=cmd_start)

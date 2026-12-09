@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "kite-algo-kit"
 version = "0.1.0"
-description = "Paper-test 19 algo trading strategies side by side on Zerodha Kite (via OpenAlgo), with a real-time dashboard and Telegram alerts."
+description = "Paper-test 18 algo trading strategies against a Nifty benchmark on Zerodha Kite (via OpenAlgo), with a real-time dashboard and Telegram alerts."
 readme = "README.md"
 license = {text = "MIT"}
 requires-python = ">=3.10"

@@ -34,13 +34,14 @@ function renderStatus() {
   setPill("#market", h.market === "open" ? "ok" : h.market === "pre" ? "mid" : "", h.market_label);
   const age = h.heartbeat_age_min;
   setPill("#bot", h.bot_alive ? "ok" : "bad", h.bot_alive ? "Bot running" : age == null ? "Bot not started" : `Bot silent ${Math.round(age)}m`);
-  setPill("#feed", SNAP.quotes_live ? "ok" : SNAP.quotes_ok === false ? "bad" : "", SNAP.quotes_live ? "Live prices" : SNAP.quotes_ok === false ? "Prices offline" : "End-of-day prices");
-  $("#mode").textContent = h.live_trading ? "LIVE" : "PAPER";
+  setPill("#feed", SNAP.quotes_live ? "ok" : SNAP.quotes_ok === false ? "bad" : "", h.demo ? "Simulated prices" : SNAP.quotes_live ? "Live prices" : SNAP.quotes_ok === false ? "Prices offline" : "End-of-day prices");
+  $("#mode").textContent = h.demo ? "DEMO" : h.live_trading ? "LIVE" : "PAPER";
   $("#mode").classList.toggle("live", h.live_trading);
   $("#killBtn").classList.toggle("on", h.kill_switch);
   $("#killBtn").textContent = h.kill_switch ? "Kill switch ON · resume" : "Kill switch";
   const b = $("#banner");
-  if (h.kill_switch) { b.hidden = false; b.className = "banner"; b.textContent = "Kill switch is ON. No new trades are being placed."; }
+  if (h.demo) { b.hidden = false; b.className = "banner warn"; b.textContent = "Demo mode: every number here is simulated. Run `kitealgo init` to connect your own Zerodha account."; }
+  else if (h.kill_switch) { b.hidden = false; b.className = "banner"; b.textContent = "Kill switch is ON. No new trades are being placed."; }
   else if (!h.bot_alive && h.market === "open") { b.hidden = false; b.className = "banner warn"; b.textContent = "The bot has not checked in recently during market hours. Make sure it is running (kitealgo start)."; }
   else b.hidden = true;
   window._serverNow = h.now;
@@ -70,7 +71,7 @@ function renderKpis() {
 /* ---------- positions ---------- */
 function renderPositions() {
   const ps = SNAP.positions;
-  $("#posSub").textContent = SNAP.quotes_live ? "Live prices from Kite via OpenAlgo, every 5 seconds" : "Marked at entry until live prices are available";
+  $("#posSub").textContent = SNAP.health.demo ? "Simulated prices, updating every 5 seconds" : SNAP.quotes_live ? "Live prices from Kite via OpenAlgo, every 5 seconds" : "Marked at entry until live prices are available";
   if (!ps.length) { $("#positions").innerHTML = `<tbody><tr><td class="empty" colspan="7">No open positions</td></tr></tbody>`; return; }
   $("#positions").innerHTML = `<thead><tr><th>Stock</th><th class="l">Strategy</th><th>Qty</th><th>Avg</th><th>LTP</th><th>P&amp;L</th><th>Stop</th></tr></thead><tbody>` +
     ps.map(p => {

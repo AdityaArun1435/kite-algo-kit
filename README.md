@@ -9,27 +9,25 @@
 ![license](https://img.shields.io/badge/license-MIT-green)
 ![mode](https://img.shields.io/badge/default-paper%20trading-orange)
 
-![Dashboard](docs/dashboard.png)
-<sub>The dashboard, shown with demo data.</sub>
+![Dashboard demo](docs/demo.gif)
+<sub>The dashboard in demo mode. Every number is simulated. Try it yourself with `kitealgo demo`.</sub>
 
 </div>
 
-> **Not investment advice.** kite-algo-kit is a tool for testing your own trading rules. It starts in paper mode, where no real money is used. Most strategies, including the ones included here, do **not** beat simply holding the Nifty 50. Read [Safety](docs/safety.md) before you ever turn on real orders.
+> **Not investment advice.** kite-algo-kit is a tool for testing your own trading rules. It starts in paper mode, where no real money is used. Most strategies, the ones shipped here included, do **not** beat simply holding the Nifty 50. Read [Safety](docs/safety.md) before you ever turn on real orders.
 
 ---
 
 ## What it does
 
-Think of it as a **league table for trading strategies**:
-
-1. **19 strategies run at the same time**, each with its own pretend ₹25,000.
+1. **18 strategies run at the same time**, each with its own pretend ₹25,000, measured against a Nifty 50 benchmark.
 2. They trade on **real market prices** every day, paying realistic Zerodha charges.
 3. A **live dashboard** and a **daily Telegram report** show who is winning, and whether anyone beats the Nifty 50.
 4. When one strategy passes every check (30+ trades, beats Nifty, small losses), **you** can choose to let it place real orders, with strict safety limits.
 
 | | |
 |---|---|
-| **19 strategies** | 15 swing (hold days to weeks) + 4 intraday (in and out the same day) + a Nifty 50 benchmark |
+| **18 strategies + a benchmark** | 14 swing (hold days to weeks) and 4 intraday (in and out the same day), all measured against Nifty 50 buy-and-hold |
 | **Live dashboard** | Live P&L every 5 seconds, race chart, leaderboard, risk, trade log, kill switch |
 | **Telegram** | 4:05 PM daily report, `/report`, `/positions`, `/kill`, and an alarm if the bot stops |
 | **Real costs** | STT, exchange fees, GST, stamp duty, DP charges and slippage are all included |
@@ -38,11 +36,33 @@ Think of it as a **league table for trading strategies**:
 
 ---
 
+## Try it in one minute (no account needed)
+
+```bash
+pip install https://github.com/AdityaArun1435/kite-algo-kit/archive/refs/heads/main.zip
+kitealgo demo
+```
+
+Your browser opens the full dashboard on simulated data. No Zerodha account, no OpenAlgo and no keys are needed. Click around, open a strategy, watch the prices move. When you want to run it for real, follow the setup below.
+
+If your terminal says `kitealgo` is not found, use `python -m kitealgo demo` instead. This works for every command in this README.
+
+---
+
+## How much money?
+
+- **₹25,000 per strategy is only a starting point**, and in paper mode it's pretend money. Change it with `capital_per_strategy` in `config.yaml`.
+- **Going live, start small:** put real money behind one strategy, the one that passed every check, with a hard cap of ₹25,000 (`live_capital_cap`). A bug or a bad week then costs you at most that much.
+- **Scale up in steps,** for example ₹25k, then ₹1 lakh, then several lakhs, and only after each step matches its paper results for a few weeks. Larger orders move prices more in small and mid-cap stocks, so real fills get worse as you grow. Recheck before every step up.
+- **Why OpenAlgo shows ₹1 lakh:** OpenAlgo's Analyze (sandbox) mode won't accept virtual funds below ₹1 lakh. That's a setting of OpenAlgo's practice account, not a trading rule. kite-algo-kit still caps the strategy at your own limit, ₹25,000 by default, however much the sandbox holds.
+
+---
+
 ## What you need
 
 | | Why | Cost |
 |---|---|---|
-| A **Zerodha** account | Your broker | Free |
+| A **Zerodha** trading account | Your broker | Your existing account |
 | **Kite Connect** API app | Gives the bot prices and order access | ₹500 / month |
 | **OpenAlgo** | Free open-source app that connects the bot to Kite | Free |
 | **Python 3.10+** | Runs the bot | Free |
@@ -69,7 +89,12 @@ About 30 minutes the first time.
 OpenAlgo is the bridge between this bot and your Zerodha account.
 
 1. Install it by following the official guide: **[docs.openalgo.in](https://docs.openalgo.in)**.
-2. In OpenAlgo's `.env` file, set your broker to Zerodha and paste the API key and secret from Step 1.
+2. Give OpenAlgo your Kite API key and secret from Step 1. Either enter them on OpenAlgo's broker page (**Broker Configuration**, then Zerodha), or put them in OpenAlgo's `.env` file:
+   ```
+   BROKER_API_KEY = 'your-kite-api-key'
+   BROKER_API_SECRET = 'your-kite-api-secret'
+   REDIRECT_URL = 'http://127.0.0.1:5000/zerodha/callback'
+   ```
 3. Start OpenAlgo and open **http://127.0.0.1:5000**.
 4. Create your OpenAlgo login, then click **Login with Zerodha** and finish the Kite login.
 5. Switch on **Analyze mode** with the toggle at the top right. All orders now go to a practice sandbox.
@@ -88,7 +113,7 @@ python -m venv algo-env
 # Mac / Linux:  source algo-env/bin/activate
 
 # 2. Install
-pip install git+https://github.com/AdityaArun1435/kite-algo-kit.git
+pip install https://github.com/AdityaArun1435/kite-algo-kit/archive/refs/heads/main.zip
 
 # 3. Make a folder for your bot and set it up
 mkdir my-algo
@@ -181,6 +206,20 @@ Expect this to take **2 to 3 months** for swing strategies and a few weeks for i
 
 ---
 
+## How results are kept honest
+
+Paper results are only useful if they are close to what real trading would give. So:
+
+- **No look-ahead:** a day is processed only after it closes (3:35 PM or later), and orders fill at the next session's prices.
+- **Pessimistic fills:** if a candle touched both the stop and the target, the stop counts. If a stock gaps below its stop, it fills at the worse opening price.
+- **Every cost counted:** Zerodha's STT, exchange fees, SEBI fee, GST, stamp duty and DP charges, plus slippage on every order.
+- **Fundamentals by date:** company data is saved daily, so strategies only see what was known on that day.
+- **Tested:** the fill, charge and timing rules have automated tests that run on every change.
+
+Real trading will still differ: small-cap fills can be worse, and the market can behave differently from the test period.
+
+---
+
 ## Going live (only when a strategy has earned it)
 
 Real orders need **all three** of these. Leave any one off and nothing real happens:
@@ -197,6 +236,7 @@ You also need a **static IP** registered on your Kite app. That's a SEBI rule fo
 
 | Command | What it does |
 |---|---|
+| `kitealgo demo` | Try the dashboard on simulated data, no account needed |
 | `kitealgo init` | Set up a new bot folder |
 | `kitealgo doctor` | Check that everything is connected |
 | `kitealgo start` | Run the bot and the dashboard |
@@ -214,7 +254,7 @@ Telegram commands: `/report` `/leaderboard` `/positions` `/status` `/kill` `/res
 |---|---|
 | S1 Quality Pullback · S2 PEG Quality · S3 Quality Breakout · S4 Quality RSI Bounce · S5 Quality Basket · S7 Momentum Top 4 · S8 Quality Value · S9 Golden Cross · S10 Donchian Breakout · S11 Bollinger Reversion · S12 Volume Breakout · S13 Earnings Momentum · S14 Sector Rotation · S15 News Sentiment | S16 Opening Range Breakout · S17 VWAP Bounce · S18 Intraday Momentum · S19 Small-Profit Scalper |
 
-**S6 Nifty 50 Buy and Hold** is the benchmark. Full rules and how to write your own: **[docs/strategies.md](docs/strategies.md)**.
+**S6 Nifty 50 Buy and Hold** is the benchmark. **S13** (needs a results calendar) and **S15** (needs a news sentiment source) stay idle until you plug those in, so 16 strategies actively trade out of the box. Full rules and how to write your own: **[docs/strategies.md](docs/strategies.md)**.
 
 Turn strategies off in `config.yaml`:
 

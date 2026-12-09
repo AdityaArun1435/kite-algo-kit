@@ -30,6 +30,7 @@ store = Store(os.environ.get("KITEALGO_DB", cfg["data"]["db_path"]))
 CAPITAL = cfg["capital_per_strategy"]
 BENCH = "S6"
 MODE = "paper"
+DEMO = os.environ.get("KITEALGO_DEMO") == "1"
 WEB = Path(__file__).resolve().parent / "web"
 
 
@@ -50,6 +51,8 @@ def ist_now():
 
 
 def market_status(now=None):
+    if DEMO:
+        return "open", "Demo: simulated data"
     now = now or ist_now()
     if now.weekday() >= 5:
         return "closed", "Weekend"
@@ -73,7 +76,8 @@ def health():
     return {"bot_alive": alive, "heartbeat_age_min": age, "last_heartbeat": beat, "last_intraday_tick": tick,
             "market": status, "market_label": label, "now": now.strftime("%Y-%m-%d %H:%M:%S"),
             "kill_switch": store.get_state("kill_switch", False),
-            "live_trading": bool(cfg.get("openalgo", {}).get("live_trading")) and os.environ.get("ALGO_ALLOW_LIVE") == "yes"}
+            "live_trading": bool(cfg.get("openalgo", {}).get("live_trading")) and os.environ.get("ALGO_ALLOW_LIVE") == "yes",
+            "demo": DEMO}
 
 
 # ------------------------------------------------------------------ live quotes (OpenAlgo)
@@ -121,7 +125,11 @@ class Quotes:
         return out
 
 
-QUOTES = Quotes()
+if DEMO:
+    from kitealgo.demo import DemoQuotes
+    QUOTES = DemoQuotes()
+else:
+    QUOTES = Quotes()
 
 
 # ------------------------------------------------------------------ snapshot builders

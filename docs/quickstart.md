@@ -21,7 +21,7 @@ OpenAlgo is the open-source bridge between your code and Kite. Install it by fol
 
 ```bash
 python -m venv .venv && source .venv/bin/activate     # Windows: .venv\Scripts\activate
-pip install git+https://github.com/AdityaArun1435/kite-algo-kit.git
+pip install https://github.com/AdityaArun1435/kite-algo-kit/archive/refs/heads/main.zip
 mkdir my-algo && cd my-algo
 kitealgo init
 ```

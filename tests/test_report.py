@@ -33,3 +33,14 @@ def test_complete_days_skips_today_before_close(monkeypatch):
     assert [str(d)[:10] for d in complete_days(days)] == ["2026-12-08"]
     monkeypatch.setattr(intraday, "ist_now", lambda: datetime(2026, 12, 9, 15, 40))
     assert [str(d)[:10] for d in complete_days(days)] == ["2026-12-08", "2026-12-09"]
+
+
+def test_demo_builds_full_dataset(tmp_path):
+    from kitealgo.demo import DemoQuotes, build
+    from kitealgo.report import strategy_rows
+    store = build(str(tmp_path / "d.db"))
+    rows, day, dates = strategy_rows(store, 25000)
+    assert len(dates) == 70 and len(rows) == 19
+    assert any(r["holdings"] for r in rows) and any(r["trades"] for r in rows)
+    q = DemoQuotes().get(["BEL", "TCS"])
+    assert set(q) == {"BEL", "TCS"} and q["BEL"] > 0
