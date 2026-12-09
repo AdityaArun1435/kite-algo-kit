@@ -14,7 +14,7 @@
 
 </div>
 
-> ⚠️ **Not investment advice.** kite-algo-kit is a tool for testing your own trading rules. It starts in paper mode, where no real money is used. Most strategies, including the ones included here, do **not** beat simply holding the Nifty 50. Read [Safety](docs/safety.md) before you ever turn on real orders.
+> **Not investment advice.** kite-algo-kit is a tool for testing your own trading rules. It starts in paper mode, where no real money is used. Most strategies, including the ones included here, do **not** beat simply holding the Nifty 50. Read [Safety](docs/safety.md) before you ever turn on real orders.
 
 ---
 
@@ -29,12 +29,12 @@ Think of it as a **league table for trading strategies**:
 
 | | |
 |---|---|
-| 🏁 **19 strategies** | 15 swing (hold days to weeks) + 4 intraday (in and out the same day) + a Nifty 50 benchmark |
-| 📈 **Live dashboard** | Live P&L every 5 seconds, race chart, leaderboard, risk, trade log, kill switch |
-| 💬 **Telegram** | 4:05 PM daily report, `/report`, `/positions`, `/kill`, and an alarm if the bot stops |
-| 🧾 **Real costs** | STT, exchange fees, GST, stamp duty, DP charges and slippage are all included |
-| 🔒 **Safe by default** | Paper mode, sandbox orders, three separate locks before any real order, hard ₹ cap |
-| 🧩 **Add your own** | Drop a Python file in `my_strategies/` and it joins the race |
+| **19 strategies** | 15 swing (hold days to weeks) + 4 intraday (in and out the same day) + a Nifty 50 benchmark |
+| **Live dashboard** | Live P&L every 5 seconds, race chart, leaderboard, risk, trade log, kill switch |
+| **Telegram** | 4:05 PM daily report, `/report`, `/positions`, `/kill`, and an alarm if the bot stops |
+| **Real costs** | STT, exchange fees, GST, stamp duty, DP charges and slippage are all included |
+| **Safe by default** | Paper mode, sandbox orders, three separate locks before any real order, hard ₹ cap |
+| **Add your own** | Drop a Python file in `my_strategies/` and it joins the race |
 
 ---
 
@@ -72,7 +72,7 @@ OpenAlgo is the bridge between this bot and your Zerodha account.
 2. In OpenAlgo's `.env` file, set your broker to Zerodha and paste the API key and secret from Step 1.
 3. Start OpenAlgo and open **http://127.0.0.1:5000**.
 4. Create your OpenAlgo login, then click **Login with Zerodha** and finish the Kite login.
-5. Switch on **Analyze mode** with the toggle at the top right. All orders now go to a practice sandbox. ✅
+5. Switch on **Analyze mode** with the toggle at the top right. All orders now go to a practice sandbox.
 6. Open **API Key** in the menu:
    - copy your **API key**
    - set **Order Execution Mode** to **Auto**
@@ -121,7 +121,7 @@ It creates three things in your folder: `config.yaml` (settings), `.env` (your k
 kitealgo doctor
 ```
 
-You should see ✅ next to config, OpenAlgo, Telegram and the data sources. Each ❌ comes with a line telling you how to fix it.
+Every line should show a tick: config, OpenAlgo, Telegram and the data sources. Anything with a cross comes with a line telling you how to fix it.
 
 ### Step 6: Start
 
@@ -129,7 +129,7 @@ You should see ✅ next to config, OpenAlgo, Telegram and the data sources. Each
 kitealgo start
 ```
 
-Open **http://127.0.0.1:8000** in your browser. That's your dashboard. 🎉
+Open **http://127.0.0.1:8000** in your browser. That's your dashboard.
 
 - **Swing strategies** show their first results after the next market close (3:45 PM).
 - **Intraday strategies** start trading at 9:30 AM on the next market day.
@@ -146,7 +146,7 @@ Leave the terminal open. Closing it stops the bot.
 | **During the day** | Nothing. Keep the computer **on and awake** (turn off sleep and lid-close sleep while plugged in). |
 | **4:05 PM** | Read the Telegram report, or check the dashboard. |
 
-> 💡 If your laptop sleeps, the bot misses that day. To run it 24/7 without your laptop, follow **[Run it on a server](docs/deploy.md)**.
+> If your laptop sleeps, the bot misses that day. To run it 24/7 without your laptop, follow **[Run it on a server](docs/deploy.md)**.
 
 ---
 
@@ -172,7 +172,10 @@ Leave the terminal open. Closing it stops the bot.
 
 **When is a strategy good enough for real money?** When it passes all four checks:
 
-✅ 30+ completed trades · ✅ beats the Nifty 50 after charges · ✅ worst drop under 15% · ✅ profit factor above 1.3
+1. 30 or more completed trades
+2. Beats the Nifty 50 after charges
+3. Worst drop under 15%
+4. Profit factor above 1.3
 
 Expect this to take **2 to 3 months** for swing strategies and a few weeks for intraday. A leader after one week is mostly luck.
 
@@ -275,10 +278,10 @@ Run `kitealgo doctor`. Make sure you pressed **Start** on your bot in Telegram, 
 
 ## Docs
 
-- 📘 [Quick start (detailed)](docs/quickstart.md)
-- 🧠 [Strategies and writing your own](docs/strategies.md)
-- ☁️ [Run 24/7 on a server, with static IP](docs/deploy.md)
-- 🔒 [Safety, SEBI rules and limits](docs/safety.md)
+- [Quick start (detailed)](docs/quickstart.md)
+- [Strategies and writing your own](docs/strategies.md)
+- [Run 24/7 on a server, with static IP](docs/deploy.md)
+- [Safety, SEBI rules and limits](docs/safety.md)
 
 ## Contributing
 
