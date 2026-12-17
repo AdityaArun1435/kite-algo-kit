@@ -30,6 +30,7 @@ store = Store(os.environ.get("KITEALGO_DB", cfg["data"]["db_path"]))
 CAPITAL = cfg["capital_per_strategy"]
 BENCH = "S6"
 MODE = "paper"
+MODES = ("paper", "backtest")
 DEMO = os.environ.get("KITEALGO_DEMO") == "1"
 WEB = Path(__file__).resolve().parent / "web"
 
@@ -143,16 +144,31 @@ def _holdings(ledger):
     return rows
 
 
-def live_snapshot():
+def _mode_info(mode):
+    if mode not in MODES:
+        raise HTTPException(400, "mode must be paper or backtest")
+    if mode == "paper":
+        return {"mode": mode}
+    return {"mode": mode, "data_source": store.get_state("backtest:data_source")}
+
+
+def _safety_health():
+    """Backtest view: expose only the bot's safety state, never bot/market/quote status."""
+    h = health()
+    return {k: h[k] for k in ("demo", "kill_switch", "live_trading")}
+
+
+def live_snapshot(mode="paper"):
     """Every strategy's value right now: cash + open positions at live prices (falls back to last close)."""
     from kitealgo.report import strategy_rows
-    rows, day, dates = strategy_rows(store, CAPITAL, MODE)
+    bt = mode == "backtest"
+    rows, day, dates = strategy_rows(store, CAPITAL, mode)
     syms = sorted({h["symbol"] for r in rows for h in r["holdings"]})
-    ltp = QUOTES.get(syms) if market_status()[0] != "pre" else {}
-    today = str(ist_now().date())
+    ltp = {} if bt else (QUOTES.get(syms) if market_status()[0] != "pre" else {})
+    today = day if bt else str(ist_now().date())
     positions = []
     for r in rows:
-        eq = store.equity(MODE, r["id"])
+        eq = store.equity(mode, r["id"])
         prev_close = next((e["equity"] for e in reversed(eq) if e["date"] < today), CAPITAL)
         priced = bool(r["holdings"]) and all(h["symbol"] in ltp for h in r["holdings"])
         value = r["cash"]
@@ -163,7 +179,11 @@ def live_snapshot():
             positions.append({**h, "strategy": r["id"], "strategy_name": r["name"], "intraday": r["intraday"],
                               "ltp": px, "pnl": round((mark - h["entry"]) * h["qty"], 2),
                               "pnl_pct": round((mark / h["entry"] - 1) * 100, 2) if h["entry"] else 0})
-        live_eq = value if priced or (r["intraday"] and r["holdings"]) else r["equity"]
+        live_eq = value if not bt and (priced or (r["intraday"] and r["holdings"])) else r["equity"]
+        if bt:
+            r["promotion"] = []
+            if r["verdict"] in ("ready", "failing"):
+                r["verdict"], r["verdict_label"] = "backtest", "Simulated result"
         r["live_equity"] = round(live_eq, 2)
         r["live_pnl"] = round(live_eq - CAPITAL, 2)
         r["live_return_pct"] = round((live_eq / CAPITAL - 1) * 100, 2)
@@ -174,14 +194,15 @@ def live_snapshot():
     value = sum(r["live_equity"] for r in trading)
     return {
         "day": day, "day_number": len(dates), "started": dates[0] if dates else None, "capital": CAPITAL,
+        "mode": mode,
         "strategies": rows, "positions": sorted(positions, key=lambda p: -abs(p["pnl"])),
         "totals": {"strategies": len(trading), "capital": CAPITAL * n, "value": round(value, 2),
                    "pnl": round(value - CAPITAL * n, 2), "return_pct": round((value / (CAPITAL * n) - 1) * 100, 2),
                    "day_pnl": round(sum(r["day_pnl"] for r in trading), 2),
                    "open_positions": len(positions),
                    "deployed": round(sum(p["qty"] * (p["ltp"] or p["entry"]) for p in positions), 2),
-                   "trades_today": sum(1 for t in store.trades(MODE) if t["date"] == today)},
-        "quotes_live": bool(ltp), "quotes_ok": QUOTES.ok, "health": health(),
+                   "trades_today": sum(1 for t in store.trades(mode) if t["date"] == today)},
+        "quotes_live": bool(ltp), "quotes_ok": None if bt else QUOTES.ok, "health": _safety_health() if bt else health(),
     }
 
 
@@ -198,14 +219,15 @@ def api_health():
 
 
 @app.get("/api/overview")
-def overview():
-    snap = live_snapshot()
+def overview(mode: str = "paper"):
+    info = _mode_info(mode)
+    snap = live_snapshot(mode)
     curves = {}
     for r in snap["strategies"]:
-        eq = store.equity(MODE, r["id"])
+        eq = store.equity(mode, r["id"])
         curves[r["id"]] = [{"date": e["date"], "pct": round((e["equity"] / CAPITAL - 1) * 100, 2)} for e in eq]
-    events = [e for e in store.events(MODE, 300) if e["kind"] in ("BUY", "SELL", "pause", "resume")]
-    return metrics.py({**snap, "curves": curves, "events": events[:120], "version": __version__})
+    events = [e for e in store.events(mode, 300) if e["kind"] in ("BUY", "SELL", "pause", "resume")]
+    return metrics.py({**snap, "curves": curves, "events": events[:120], "version": __version__, **info})
 
 
 @app.get("/api/stream")
@@ -213,7 +235,7 @@ async def stream():
     """Server-Sent Events: a fresh live snapshot every 5 seconds while the page is open."""
     async def gen():
         while True:
-            snap = await asyncio.to_thread(live_snapshot)
+            snap = await asyncio.to_thread(live_snapshot, "paper")
             yield f"data: {json.dumps(metrics.py(snap))}\n\n"
             await asyncio.sleep(5)
     return StreamingResponse(gen(), media_type="text/event-stream",
@@ -221,26 +243,28 @@ async def stream():
 
 
 @app.get("/api/strategy/{sid}")
-def strategy(sid: str):
+def strategy(sid: str, mode: str = "paper"):
+    info = _mode_info(mode)
     if sid not in META:
         raise HTTPException(404, "unknown strategy")
-    eq, tr = store.equity(MODE, sid), store.trades(MODE, sid)
-    bench_eq = store.equity(MODE, BENCH)
+    eq, tr = store.equity(mode, sid), store.trades(mode, sid)
+    bench_eq = store.equity(mode, BENCH)
     stats = metrics.summarize(eq, tr, CAPITAL, bench_eq if sid != BENCH else None)
     bench_stats = metrics.summarize(bench_eq, [], CAPITAL)
-    ledger = store.load_ledger(MODE, sid) or {"positions": {}, "cash": CAPITAL}
+    ledger = store.load_ledger(mode, sid) or {"positions": {}, "cash": CAPITAL}
     df = metrics.equity_frame(eq)
     dd = metrics.drawdown(df["equity"]) if not df.empty else pd.Series(dtype=float)
     trips = metrics.round_trips(tr)
     return metrics.py({
         "meta": META[sid], "stats": stats,
-        "promotion": metrics.promotion_checklist(stats, bench_stats) if sid != BENCH and stats else [],
+        "promotion": metrics.promotion_checklist(stats, bench_stats) if sid != BENCH and stats and mode == "paper" else [],
         "equity": [{"date": r["date"], "equity": r["equity"]} for r in eq],
         "drawdown": [{"date": d.strftime("%Y-%m-%d"), "dd": round(v * 100, 2)} for d, v in dd.items()],
         "monthly": metrics.monthly_returns(eq, CAPITAL),
         "trades": list(reversed(trips))[:200],
         "orders": list(reversed(tr))[:200],
         "holdings": _holdings(ledger), "cash": ledger.get("cash", CAPITAL),
+        **info,
     })
 
 

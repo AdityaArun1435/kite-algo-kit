@@ -12,15 +12,40 @@ const BENCH = "S6";
 let OV = null, SNAP = null, raceChart = null, raceFilter = "top", boardFilter = "all";
 const prevPx = {};
 
-async function boot() {
-  OV = await (await fetch("/api/overview")).json();
-  SNAP = OV;
-  $("#ver").textContent = "kite-algo-kit v" + OV.version;
+let MODE = "paper", GEN = 0, es = null;   // MODE, OV and SNAP change together, only after a successful load of that mode
+const getJSON = async (url, m) => {
+  const r = await fetch(url + "?mode=" + m);
+  const d = r.ok ? await r.json() : null;
+  if (!d || d.mode !== m) throw new Error("load failed: " + url);
+  return d;
+};
+async function setMode(m) {
+  const g = ++GEN;                       // a newer switch supersedes this one
+  let d;
+  try { d = await getJSON("/api/overview", m); }
+  catch { if (g === GEN && SNAP) { segOn("#modeSwitch", document.querySelector(`#modeSwitch [data-m="${MODE}"]`)); setPill("#feed", "bad", "Could not load " + m + " view"); } return; }
+  if (g !== GEN) return;
+  if (es) es.close();
+  es = null; MODE = m; DGEN++;           // drop any drawer reply still in flight
+  $("#drawer").hidden = true;
+  OV = SNAP = d;
+  $("#ver").textContent = "kite-algo-kit v" + d.version;
   renderAll();
-  const es = new EventSource("/api/stream");
-  es.onmessage = e => { SNAP = JSON.parse(e.data); renderLive(); };
-  es.onerror = () => setPill("#feed", "bad", "Stream reconnecting");
-  setInterval(async () => { OV = await (await fetch("/api/overview")).json(); renderRace(); renderEvents(); }, 60000);
+  if (m !== "paper") return;
+  const src = es = new EventSource("/api/stream");
+  src.onmessage = e => {
+    const s = JSON.parse(e.data);
+    if (es === src && MODE === "paper" && s.mode === "paper") { SNAP = s; renderLive(); }
+  };
+  src.onerror = () => { if (es === src) setPill("#feed", "bad", "Stream reconnecting"); };
+}
+async function boot() {
+  $("#modeSwitch").onclick = e => { const b = e.target.closest("button"); if (b) setMode(b.dataset.m); };
+  await setMode("paper");
+  setInterval(async () => {
+    const m = MODE;
+    try { const d = await getJSON("/api/overview", m); if (m === MODE) { OV = d; renderRace(); renderEvents(); } } catch {}
+  }, 60000);
   setInterval(tickClock, 1000);
 }
 
@@ -31,6 +56,22 @@ function renderLive() { renderStatus(); renderKpis(); renderPositions(); renderB
 function setPill(sel, state, text) { const el = $(sel); el.className = "pill " + state; el.querySelector("b").textContent = text; }
 function renderStatus() {
   const h = SNAP.health;
+  const bt = MODE === "backtest";
+  segOn("#modeSwitch", document.querySelector(`#modeSwitch [data-m="${MODE}"]`));
+  for (const s of ["#market", "#bot", 'a[href$=".csv"]']) $(s).style.display = bt ? "none" : "";
+  $("#posSub").parentElement.querySelector("h2").textContent = bt ? "Positions at end of backtest" : "Open positions";
+  $("#btBanner").hidden = !bt;
+  $("#killBtn").style.display = bt ? "none" : "";   // real control: unavailable in Backtest, restored in Paper
+  $("#killBtn").disabled = bt;
+  if (bt) {
+    $("#mode").className = "mode"; $("#mode").textContent = "BACKTEST";
+    setPill("#feed", "", "Recorded results");
+    $("#btBanner").textContent = `Backtest: simulated results, not paper or live trading. Data source: ${SNAP.data_source || "not recorded"}.` +
+      (SNAP.day_number ? "" : " No backtest results are stored yet.");
+    const b = $("#banner"); b.hidden = false; b.className = "banner warn";
+    b.textContent = "Backtest view is read-only and does not show the bot's current state. For current bot state and the real controls (kill switch), switch to Paper.";
+    return;
+  }
   setPill("#market", h.market === "open" ? "ok" : h.market === "pre" ? "mid" : "", h.market_label);
   const age = h.heartbeat_age_min;
   setPill("#bot", h.bot_alive ? "ok" : "bad", h.bot_alive ? "Bot running" : age == null ? "Bot not started" : `Bot silent ${Math.round(age)}m`);
@@ -54,6 +95,7 @@ function tickClock() {
 /* ---------- KPIs ---------- */
 function renderKpis() {
   const t = SNAP.totals, rows = SNAP.strategies;
+  const bt = MODE === "backtest";
   const ranked = rows.filter(r => r.id !== BENCH && r.verdict !== "idle").sort((a, b) => b.live_return_pct - a.live_return_pct);
   const bench = rows.find(r => r.id === BENCH) || {live_return_pct: 0};
   const lead = ranked[0];
@@ -61,18 +103,18 @@ function renderKpis() {
   const kpi = (k, v, s, c = "") => `<div class="kpi"><div class="k">${k}</div><div class="v ${c}">${v}</div><div class="s">${s}</div></div>`;
   $("#kpis").innerHTML =
     kpi("Total P&L", sinr(t.pnl), `${pct(t.return_pct)} on ${inr(t.capital)} across ${t.strategies}`, cls(t.pnl)) +
-    kpi("Today", sinr(t.day_pnl), "vs yesterday's close", cls(t.day_pnl)) +
+    kpi(bt ? "Last simulated day" : "Today", sinr(t.day_pnl), bt ? "vs the previous simulated day" : "vs yesterday's close", cls(t.day_pnl)) +
     kpi("Leader", lead ? pct(lead.live_return_pct) : "–", lead ? `${lead.id} ${lead.name}` : "No results yet", cls(lead ? lead.live_return_pct : 0)) +
     kpi("Nifty 50", pct(bench.live_return_pct), `${beat} of ${ranked.length} strategies ahead`, cls(bench.live_return_pct)) +
-    kpi("Open positions", t.open_positions, `${inr(t.deployed)} deployed`) +
-    kpi("Test day", SNAP.day_number || 0, SNAP.started ? `since ${nice(SNAP.started)} · ${t.trades_today} orders today` : "Waiting for first close");
+    kpi(bt ? "Positions at end" : "Open positions", t.open_positions, `${inr(t.deployed)} deployed`) +
+    kpi(bt ? "Simulated days" : "Test day", SNAP.day_number || 0, SNAP.started ? `since ${nice(SNAP.started)} · ${t.trades_today} orders ${bt ? "on the last day" : "today"}` : bt ? "No backtest results" : "Waiting for first close");
 }
 
 /* ---------- positions ---------- */
 function renderPositions() {
   const ps = SNAP.positions;
-  $("#posSub").textContent = SNAP.health.demo ? "Simulated prices, updating every 5 seconds" : SNAP.quotes_live ? "Live prices from Kite via OpenAlgo, every 5 seconds" : "Marked at entry until live prices are available";
-  if (!ps.length) { $("#positions").innerHTML = `<tbody><tr><td class="empty" colspan="7">No open positions</td></tr></tbody>`; return; }
+  $("#posSub").textContent = MODE === "backtest" ? "Backtest: positions still open at the end of the simulated run, marked at entry (no live prices)" : SNAP.health.demo ? "Simulated prices, updating every 5 seconds" : SNAP.quotes_live ? "Live prices from Kite via OpenAlgo, every 5 seconds" : "Marked at entry until live prices are available";
+  if (!ps.length) { $("#positions").innerHTML = `<tbody><tr><td class="empty" colspan="7">${MODE === "backtest" ? "No positions left at the end of the backtest" : "No open positions"}</td></tr></tbody>`; return; }
   $("#positions").innerHTML = `<thead><tr><th>Stock</th><th class="l">Strategy</th><th>Qty</th><th>Avg</th><th>LTP</th><th>P&amp;L</th><th>Stop</th></tr></thead><tbody>` +
     ps.map(p => {
       const key = p.strategy + p.symbol, last = prevPx[key];
@@ -110,6 +152,7 @@ function renderBoard() {
       </tr>`;
     }).join("") + "</tbody>";
   document.querySelectorAll("#board tbody tr").forEach(tr => tr.onclick = () => openDetail(tr.dataset.id));
+  if (MODE === "backtest") for (const th of document.querySelectorAll("#board th")) if (th.textContent === "Today") th.textContent = "Last day";
 }
 
 /* ---------- race chart ---------- */
@@ -166,9 +209,12 @@ function renderRisk() {
 }
 
 /* ---------- strategy detail drawer ---------- */
-let eqChart = null;
+let eqChart = null, DGEN = 0;
 async function openDetail(id) {
-  const d = await (await fetch("/api/strategy/" + id)).json();
+  const m = MODE, dg = ++DGEN;
+  let d;
+  try { d = await getJSON("/api/strategy/" + id, m); } catch { return; }
+  if (dg !== DGEN || m !== MODE) return;   // a newer click or a mode switch supersedes this reply
   const r = SNAP.strategies.find(x => x.id === id) || {};
   const st = d.stats || {};
   const kpi = (k, v, c = "") => `<div class="kpi"><div class="k">${k}</div><div class="v ${c}">${v}</div></div>`;
@@ -195,6 +241,8 @@ async function openDetail(id) {
     <div class="d-sec">Completed trades</div>
     ${d.trades.length ? `<div class="table-scroll tall"><table class="tbl"><thead><tr><th>Stock</th><th>Bought</th><th>Sold</th><th>Days</th><th>P&amp;L</th><th class="l">Exit reason</th></tr></thead><tbody>${d.trades.map(t => `<tr><td><b>${esc(t.symbol)}</b></td><td class="num">${nice(t.entry_date)} @ ${(+t.entry).toFixed(2)}</td><td class="num">${nice(t.exit_date)} @ ${(+t.exit).toFixed(2)}</td><td class="num">${t.days}</td><td class="num ${cls(t.pnl)}">${sinr(t.pnl)}</td><td class="l flat">${esc(t.exit_reason || "")}</td></tr>`).join("")}</tbody></table></div>` : '<p class="sub">None yet.</p>'}`;
   $("#drawer").hidden = false;
+  if (m === "backtest") for (const x of $("#detail").querySelectorAll(".d-sec")) if (x.textContent.startsWith("Checks")) { x.nextElementSibling.remove(); x.remove(); }
+  if (m === "backtest") { $("#detail").insertAdjacentHTML("afterbegin", `<div class="banner warn">Backtest result: simulated, not paper or live trading. Data source: ${esc(d.data_source || "not recorded")}.</div>`); for (const x of $("#detail").querySelectorAll(".d-sec")) if (x.textContent === "Holding now") x.textContent = "Held at end of backtest"; }
   if (eqChart) eqChart.destroy();
   const cap = OV.capital;
   eqChart = new Chart($("#eqc"), {
@@ -219,11 +267,12 @@ $("#raceFilter").onclick = e => { const b = e.target.closest("button"); if (!b) 
 $("#boardFilter").onclick = e => { const b = e.target.closest("button"); if (!b) return; boardFilter = b.dataset.f; segOn("#boardFilter", b); renderBoard(); };
 function segOn(sel, b) { document.querySelectorAll(sel + " button").forEach(x => x.classList.toggle("on", x === b)); }
 $("#killBtn").onclick = async () => {
+  if (MODE !== "paper") return;   // defence in depth: no real action outside Paper
   const on = SNAP.health.kill_switch;
   const token = sessionStorageGet("kak_token") || prompt("Dashboard token (DASHBOARD_TOKEN in your .env):");
   if (!token) return;
   const r = await fetch(on ? "/api/resume" : "/api/kill", {method: "POST", headers: {"X-Token": token}});
-  if (r.ok) { sessionStorageSet("kak_token", token); SNAP.health.kill_switch = !on; renderStatus(); }
+  if (r.ok) { sessionStorageSet("kak_token", token); if (MODE === "paper") { SNAP.health.kill_switch = !on; renderStatus(); } }
   else { sessionStorageSet("kak_token", ""); alert((await r.json()).detail || "Failed"); }
 };
 function sessionStorageGet(k) { try { return sessionStorage.getItem(k); } catch { return null; } }
